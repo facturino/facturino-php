@@ -52,10 +52,17 @@ class ReceivedInvoice
     }
 
     /**
-     * Refuse a received invoice (sends fr:206 lifecycle event to PA).
+     * Refuse a received invoice (sends fr:210 lifecycle event to PA).
+     *
+     * `reason` is required: the refusal reason in plain words (1 to 500
+     * characters), passed on to the sender. `reasonCode` is optional: a reason
+     * code passed unchanged to the platform with the `fr:210` status, for
+     * example `MONTANTTOTAL_ERR`. It must belong to the official list of
+     * reasons for that status, which the platform checks. 32 characters at
+     * most: a longer code is refused with a 422.
      *
      * @param string               $id      Received invoice ID
-     * @param array<string, mixed> $params  Refusal data (reason is required)
+     * @param array<string, mixed> $params  Refusal data (reason is required, reasonCode is optional)
      * @return array<string, mixed>
      */
     public static function refuse(string $id, array $params): array
@@ -64,14 +71,21 @@ class ReceivedInvoice
     }
 
     /**
-     * Suspend a received invoice (sends fr:207 lifecycle event to PA).
+     * Suspend a received invoice (sends fr:208 lifecycle event to PA).
      *
-     * @param string $id Received invoice ID
+     * The body is optional. `reasonCode` is a reason code passed unchanged to
+     * the platform with the `fr:208` status, for example `JUSTIF_ABS`. It must
+     * belong to the official list of reasons for that status, which the
+     * platform checks. 32 characters at most: a longer code is refused with a
+     * 422. Without parameters no body is sent.
+     *
+     * @param string               $id      Received invoice ID
+     * @param array<string, mixed> $params  Optional body (reasonCode)
      * @return array<string, mixed>
      */
-    public static function suspend(string $id): array
+    public static function suspend(string $id, array $params = []): array
     {
-        return HttpClient::request('POST', self::BASE_PATH . '/' . $id . '/suspend');
+        return HttpClient::request('POST', self::BASE_PATH . '/' . $id . '/suspend', $params === [] ? null : $params);
     }
 
     /**

@@ -54,6 +54,19 @@ final class WebhookEventData implements \JsonSerializable
     public readonly ?string $recurringInvoiceId;
     public readonly ?string $error;
     public readonly ?int $count;
+    /** `export.ready`, data export only: invoices, invoice_lines, credit_notes or payments. */
+    public readonly ?string $export_type;
+    /** `export.ready`, data export only: lines written to the file, header excluded. */
+    public readonly ?int $rows;
+    /**
+     * `export.ready`, data export only: sums of the exported rows, in integer
+     * centimes (`totalHT`, `totalVAT`, `totalTTC`, or `amount` for payments).
+     *
+     * @var array<string, int>|null
+     */
+    public readonly ?array $totals;
+    /** `export.ready`, split invoices archive only: number of ZIP files. */
+    public readonly ?int $parts;
     public readonly ?string $plan;
     public readonly ?string $stripeSubscriptionId;
     public readonly ?string $reason;
@@ -84,6 +97,10 @@ final class WebhookEventData implements \JsonSerializable
         $this->recurringInvoiceId = $data['recurringInvoiceId'] ?? null;
         $this->error = $data['error'] ?? null;
         $this->count = $data['count'] ?? null;
+        $this->export_type = $data['export_type'] ?? null;
+        $this->rows = $data['rows'] ?? null;
+        $this->totals = $data['totals'] ?? null;
+        $this->parts = $data['parts'] ?? null;
         $this->plan = $data['plan'] ?? null;
         $this->stripeSubscriptionId = $data['stripeSubscriptionId'] ?? null;
         $this->reason = $data['reason'] ?? null;

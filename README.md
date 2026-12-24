@@ -519,6 +519,7 @@ $hasMore = $collection->hasMore();
 | Resource | Class | API endpoint |
 |---|---|---|
 | Tax Decision | `\Facturino\TaxDecision` | `/v1/tax-decisions` |
+| Tax Profile | `\Facturino\TaxProfile` | `/v1/companies/:id/tax-profiles` |
 | Invoice | `\Facturino\Invoice` | `/v1/invoices` |
 | Payment | `\Facturino\Payment` | `/v1/invoices/:id/payments` |
 | Customer | `\Facturino\Customer` | `/v1/customers` |
@@ -540,6 +541,102 @@ $hasMore = $collection->hasMore();
 > `/portal/:token`, `/quote-portal/:token`) are intentionally not exposed by the
 > SDK: they are opened by the end recipient through a hosted page, not called
 > with an API key.
+
+## Seller tax profile
+
+A tax decision rests on the seller's tax profile: VAT regime, size, what the
+company invoices and its price policy. The profile is a series of dated,
+immutable **revisions**. A change is a new revision; nothing is rewritten.
+
+```php
+$profile = \Facturino\TaxProfile::create($companyId, [
+    'vatRegime' => 'normal_monthly',      // five declarations are required:
+    'sizeCategory' => 'sme',              // only the seller can make them
+    'supportedSupplyCategories' => ['goods', 'services'],
+    'priceMode' => 'tax_exclusive',
+    'effectiveFrom' => '2026-12-01',
+    // Every other field is optional and defaults to a neutral value, for example:
+    // 'closePreviousOpenRevision' => true, // end the open revision the day this one starts
+]);
+
+foreach (\Facturino\TaxProfile::all($companyId) as $revision) { // most recent first, every page
+    echo $revision['id'], ' ', $revision['revision'], "\n";
+}
+$revision = \Facturino\TaxProfile::retrieve($companyId, $profile['id']);
+```
+
+A period already covered by another revision throws a `ConflictException` (`409`,
+`getIssues()[0]['code']` is `overlapping_revision`). Other refusals throw an
+`InvalidRequestException` (`422`) whose `getIssues()[0]['code']` is
+`invalid_effective_period`, `incoherent_declaration`, `unsupported_ruleset` or
+`revision_already_used`, and `getParam()` names the field to correct. The key
+must not be restricted and `$companyId` must be the company of the key.
+
+With a test key, a company that declared no revision is not blocked: the first
+tax decision writes a fictitious revision with `origin` `sandbox_default`. It is
+not the seller's real situation. A live key without a declared revision gets
+`422 tax_profile_missing`.
+
+## Data exports
+
+`\Facturino\Export::create()` writes invoices, invoice lines, credit notes or
+payments over a period (24 months at most) as one CSV file. The job is
+asynchronous: follow it with `getExportStatus()`, or wait for the `export.ready`
+webhook event.
+
+```php
+$catalogue = \Facturino\Export::listTypes();
+// $catalogue['daily_limit'], and for each export: available, columns_selectable,
+// statuses, totals and columns (key, label, nature, default)
+
+$job = \Facturino\Export::create([
+    'type' => 'invoices',
+    'period_start' => '2026-01-01',
+    'period_end' => '2026-12-31',
+    'statuses' => ['paid', 'partially_paid'],        // optional
+    'customer_id' => 'cus_xxx',                      // optional
+    'columns' => ['number', 'issue_date', 'total_ttc'], // optional, paid plans
+    'locale' => 'intl',                              // optional: 'fr' (default) or 'intl'
+]);
+
+do {
+    sleep(2);
+    $status = \Facturino\Export::getExportStatus($job['id']);
+} while (in_array($status['status'], ['pending', 'processing'], true));
+
+echo $status['rows'], ' ', json_encode($status['totals']), "\n"; // totals are integer centimes
+foreach ($status['files'] as $file) {
+    echo $file['name'], ' ', $file['size'], ' ', $file['download_url'], "\n";
+}
+```
+
+`invoices` and `credit_notes` are open to every plan on their default columns;
+`invoice_lines`, `payments` and the choice of `columns` need a paid plan (`402
+plan_limit_error`). A company can create 3 exports per day on the free plan and
+50 on a paid plan, per mode and per Paris calendar day (`402` with code
+`quota_exceeded` beyond). An identical request over a closed period whose file is
+less than 7 days old returns that job with `reused` true, without using the
+quota. `files` holds one signed URL per file, valid one hour; it is empty until
+the job is finished and again 7 days after.
+
+The `export.ready` event data (`WebhookEventData`) carries `export_type`, `rows`
+and `totals` for a data export, and `parts` for a split archive. Read the job back
+with `getExportStatus($event->data->id)` for the signed URLs.
+
+## Received invoices: reason codes
+
+`\Facturino\ReceivedInvoice::refuse()` and `suspend()` accept an optional
+`reasonCode`, passed unchanged to the platform with the `fr:210` (refused) or
+`fr:208` (suspended) status. It must belong to the official list of reasons for
+that status; the platform checks it. 32 characters at most (`422` beyond).
+
+```php
+\Facturino\ReceivedInvoice::refuse('rin_xxx', [
+    'reason' => 'The total does not match the order.',
+    'reasonCode' => 'MONTANTTOTAL_ERR',
+]);
+\Facturino\ReceivedInvoice::suspend('rin_xxx', ['reasonCode' => 'JUSTIF_ABS']);
+```
 
 ## E-reporting declarations
 
@@ -1084,6 +1181,21 @@ of the ZIP), and `manifest.csv` carries additional columns. The archive holds at
 most 5 000 pieces; beyond that the job carries `truncated: true`. Once finished,
 the job also exposes `included` and `failed` (pieces in the archive and pieces
 that could not be generated).
+
+With `'split' => true` the whole selection is written, without the 5 000-piece
+cap, as several ZIP files of at most 1 000 pieces each. The period is then
+required (24 months at most) and the request counts against the daily quota of
+data exports (`402` with code `quota_exceeded` beyond). The accepted job carries
+`split: true`; the finished job lists each file in `files`:
+
+```php
+$archive = \Facturino\Export::exportInvoices([
+    'period_start' => '2025-01-01',
+    'period_end' => '2026-12-31',
+    'split' => true,
+]);
+$done = \Facturino\Export::getExportStatus($archive['id']); // $done['files']: one entry per ZIP
+```
 
 `\Facturino\Invoice::generateAuditTrailPdf()` is not available yet: the API
 answers `501 not_implemented` and creates no job. Use the JSON audit trail

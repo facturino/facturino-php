@@ -4,6 +4,23 @@ All notable changes to `facturino/facturino-php` are documented here. This
 project adheres to [Semantic Versioning](https://semver.org/) and
 [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.14.0] - 2026-12-24
+
+### Added
+- `TaxProfile::create($companyId, $params, $idempotencyKey = null)`, `TaxProfile::all($companyId, $params = [])` and `TaxProfile::retrieve($companyId, $profileId)`: declare, list and read the dated revisions of the seller tax profile (`/v1/companies/{id}/tax-profiles`). `all()` returns the usual auto-paginating `Collection`.
+- `Export::listTypes()`: the catalogue of data exports (columns, filterable statuses, sums carried by the job, `available`, `columns_selectable`, `daily_limit`).
+- `Export::create($params, $idempotencyKey = null)`: export invoices, invoice lines, credit notes or payments over a period as a CSV file, with `statuses`, `customer_id`, `columns` and `locale`. Returns the job, with `reused` true when a ready file answers an identical request.
+- `rows`, `totals`, `files` and `export_type` on the job returned by `Export::getExportStatus()`: lines written, sums in centimes, and one signed URL per file.
+- `split` on `Export::exportInvoices()`: write the whole selection as several ZIP files of at most 1 000 pieces. The accepted job carries `split`.
+- `ReceivedInvoice::suspend($id, $params = [])` accepts the optional `reasonCode`, and `refuse()` documents it. The code is passed unchanged to the platform with the status. Without parameters, `suspend()` still sends no body.
+- `WebhookEventData` (`export.ready`) exposes the optional `export_type`, `rows`, `totals` and `parts`.
+
+### Changed
+- `ReceivedInvoice::refuse()` and `suspend()` documentation names the statuses actually sent to the platform: `fr:210` (refused) and `fr:208` (suspended).
+
+### Documentation
+- The README documents the seller tax profile, data exports and reason codes. Every addition is optional or new: code written against 2.13.0 runs unchanged.
+
 ## [2.13.0] - 2026-11-13
 
 ### Fixed
