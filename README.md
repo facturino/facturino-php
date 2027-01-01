@@ -749,6 +749,17 @@ straight through to the API:
 // Invoices issued from a given quote
 $invoices = \Facturino\Invoice::all(['convertedFrom' => 'quo_xxx']);
 
+// Invoices waiting for the buyer to register in the e-invoicing directory.
+// Facturino checks the directory every day and resends them by itself.
+$waiting = \Facturino\Invoice::all([
+    'rejectionCategory' => \Facturino\Model\PaRejectionCategory::BuyerNotInDirectory,
+]);
+
+// Paid invoices whose deposit was rejected, whatever the reason. Both filters
+// match the stored value, accept the enum or its string value, and combine with
+// each other and with the others.
+$rejected = \Facturino\Invoice::all(['transmissionStatus' => 'rejected', 'status' => 'paid']);
+
 // Inline related resources on a single invoice. `expand` is
 // comma-separated and accepts `customer`, `items.product` and
 // `credit_notes`. With `credit_notes` the response gains

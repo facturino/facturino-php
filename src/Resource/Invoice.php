@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Facturino\Resource;
 
 use Facturino\HttpClient;
+use Facturino\Model\PaRejectionCategory;
+use Facturino\Model\TransmissionStatus;
 use Facturino\Util\Collection;
 
 /**
@@ -83,7 +85,23 @@ class Invoice
      * Pass `convertedFrom` (a `quo_` quote ID) to return only the
      * invoices issued from that quote.
      *
-     * @param array<string, mixed> $params  Query parameters (limit, starting_after, status, convertedFrom)
+     * `transmissionStatus` and `rejectionCategory` match the stored value and
+     * accept the enum or its string value. The first is independent of
+     * `status`: a paid invoice whose deposit was rejected still matches
+     * `rejected`. The second reads the last rejection, refusal or suspension
+     * of the current attempt, and stays when the invoice moves on: add
+     * `transmissionStatus` to keep the present state only. An invoice that
+     * carries none is never returned.
+     *
+     * @param array{
+     *     limit?: int,
+     *     starting_after?: string,
+     *     status?: string,
+     *     convertedFrom?: string,
+     *     transmissionStatus?: TransmissionStatus|value-of<TransmissionStatus>,
+     *     rejectionCategory?: PaRejectionCategory|value-of<PaRejectionCategory>,
+     *     ...
+     * } $params  Query parameters
      * @return Collection
      */
     public static function all(array $params = []): Collection

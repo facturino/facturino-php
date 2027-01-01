@@ -7,6 +7,8 @@ namespace Facturino\Tests;
 use Facturino\Facturino;
 use Facturino\Exception\AuthenticationException;
 use Facturino\Exception\ApiException;
+use Facturino\Model\PaRejectionCategory;
+use Facturino\Model\TransmissionStatus;
 use PHPUnit\Framework\TestCase;
 
 final class InvoiceTest extends TestCase
@@ -74,6 +76,56 @@ final class InvoiceTest extends TestCase
         $this->expectException(AuthenticationException::class);
 
         \Facturino\Invoice::all(['limit' => 10]);
+    }
+
+    /**
+     * @dataProvider transmissionFilters
+     *
+     * @param array<string, mixed> $filters
+     */
+    public function testAllKeepsTheTransmissionFiltersOnEveryPage(array $filters): void
+    {
+        $page = static fn (string $id, ?string $next): array => ['status' => 200, 'body' => json_encode([
+            'object' => 'list', 'url' => '/v1/invoices', 'data' => [['id' => $id]], 'has_more' => $next !== null, 'next_cursor' => $next,
+        ], JSON_THROW_ON_ERROR)];
+        $server = new SequenceServer([$page('inv_2', 'inv_2'), $page('inv_1', null)]);
+        Facturino::setApiKey('fac_test_key');
+        Facturino::setApiBase($server->baseUrl());
+
+        try {
+            $ids = [];
+            foreach (\Facturino\Invoice::all($filters + ['status' => 'paid']) as $invoice) {
+                $ids[] = $invoice['id'];
+            }
+            $queries = array_map(static function (array $request): array {
+                parse_str((string) $request['query'], $query);
+
+                return $query;
+            }, $server->requests());
+        } finally {
+            $server->stop();
+        }
+
+        $expected = ['transmissionStatus' => 'rejected', 'rejectionCategory' => 'buyer_not_in_directory', 'status' => 'paid'];
+        $this->assertSame(['inv_2', 'inv_1'], $ids);
+        $this->assertSame([$expected, $expected + ['starting_after' => 'inv_2']], $queries);
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function transmissionFilters(): array
+    {
+        return [
+            'string values' => [['transmissionStatus' => 'rejected', 'rejectionCategory' => 'buyer_not_in_directory']],
+            'enums' => [['transmissionStatus' => TransmissionStatus::Rejected, 'rejectionCategory' => PaRejectionCategory::BuyerNotInDirectory]],
+        ];
+    }
+
+    public function testTransmissionStatusPublishesEveryValueOfTheContract(): void
+    {
+        $this->assertSame(
+            ['not_applicable', 'pending', 'sending', 'deposited', 'transmitted', 'approved', 'rejected'],
+            array_column(TransmissionStatus::cases(), 'value'),
+        );
     }
 
     public function testCreateWithInvalidUrlThrowsApiException(): void

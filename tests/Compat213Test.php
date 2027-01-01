@@ -102,7 +102,7 @@ final class Compat213Test extends TestCase
         \Facturino\Export::getExportStatus('job_1');
 
         $this->assertSame('facturino-php/' . Facturino::VERSION, $server->lastRequest()['headers']['User-Agent']);
-        $this->assertSame('2.14.0', Facturino::VERSION);
+        $this->assertSame('2.15.0', Facturino::VERSION);
         $this->assertSame('2026-09-01', Facturino::API_VERSION);
     }
 }

@@ -4,6 +4,15 @@ All notable changes to `facturino/facturino-php` are documented here. This
 project adheres to [Semantic Versioning](https://semver.org/) and
 [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.15.0] - 2027-01-01
+
+### Added
+- `transmissionStatus` and `rejectionCategory` on `Invoice::all()`: filter on the transmission state and on the reason of the last rejection, refusal or suspension. Both match the stored value and combine with each other, with the other filters and with pagination. New `Facturino\Model\TransmissionStatus` enum.
+- Query parameters accept a backed enum, sent as its value.
+
+### Documentation
+- The README lists the invoices waiting for the buyer's directory registration, and states that Facturino resends them by itself.
+
 ## [2.14.0] - 2026-12-24
 
 ### Added

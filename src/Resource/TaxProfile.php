@@ -32,7 +32,9 @@ class TaxProfile
      * Declare a new revision of the seller's tax profile.
      *
      * Five declarations are required, because only the seller can make them:
-     * `vatRegime` (normal_monthly, normal_quarterly, simplified or franchise),
+     * `vatRegime` (normal_monthly, normal_quarterly, simplified or franchise;
+     * `simplified` is at end of life, the regime being removed on 2027-01-01,
+     * and is still accepted),
      * `sizeCategory` (micro, sme, mid_cap or large), `supportedSupplyCategories`
      * (1 to 5 of goods, services, electronically_supplied_services, deposit,
      * ancillary_costs), `priceMode` (tax_exclusive or tax_inclusive) and

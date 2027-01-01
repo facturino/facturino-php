@@ -59,9 +59,14 @@ final class HttpClient
             $filtered = array_filter($queryParams, fn ($v) => $v !== null);
             if (!empty($filtered)) {
                 // Serialize booleans as "true"/"false" rather than PHP's default
-                // "1"/"" so they match the API's string-typed query filters.
+                // "1"/"" so they match the API's string-typed query filters. An enum
+                // travels as its value.
                 $filtered = array_map(
-                    static fn ($v) => is_bool($v) ? ($v ? 'true' : 'false') : $v,
+                    static fn ($v) => match (true) {
+                        is_bool($v) => $v ? 'true' : 'false',
+                        $v instanceof \BackedEnum => $v->value,
+                        default => $v,
+                    },
                     $filtered,
                 );
                 $url .= '?' . http_build_query($filtered);
